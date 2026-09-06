@@ -15,9 +15,9 @@
             <strong>Update Server</strong>
         </div>
         <ul>
-            <li><button class="nav-link" hx-get="/admin/ui/overview" hx-target="#view">Overview</button></li>
-            <li><button class="nav-link" hx-get="/admin/ui/devices" hx-target="#view">Devices</button></li>
-            <li><button class="nav-link" hx-get="/admin/ui/groups" hx-target="#view">Groups</button></li>
+            <li><button class="nav-link" data-tab="overview" hx-get="/admin/ui/overview" hx-target="#view">Overview</button></li>
+            <li><button class="nav-link" data-tab="devices" hx-get="/admin/ui/devices" hx-target="#view">Devices</button></li>
+            <li><button class="nav-link" data-tab="groups" hx-get="/admin/ui/groups" hx-target="#view">Groups</button></li>
             <li>
                 <form method="post" action="/admin/logout" class="logout-form">
                     <button type="submit" class="btn-outline btn-small">Log out</button>
@@ -26,8 +26,7 @@
         </ul>
     </nav>
 
-    <main id="view" hx-get="/admin/ui/overview" hx-trigger="load" hx-target="#view">
-    </main>
+    <main id="view"></main>
 
     <div id="modal" class="modal">
         <div class="modal-content-wrapper" id="modal-content"></div>
@@ -53,6 +52,37 @@
         document.addEventListener('htmx:afterSwap', function(evt) {
             if (evt.detail.xhr.status === 200 && evt.detail.target.id === 'view') closeModal();
         });
+
+        // The active tab lives in the URL hash so a reload stays on the same tab.
+        var TABS = ['overview', 'devices', 'groups'];
+
+        function currentTab() {
+            var h = location.hash.replace('#', '');
+            return TABS.indexOf(h) !== -1 ? h : 'overview';
+        }
+
+        function markActiveTab(tab) {
+            document.querySelectorAll('.nav-link[data-tab]').forEach(function (btn) {
+                btn.classList.toggle('active', btn.dataset.tab === tab);
+            });
+        }
+
+        function loadTab(tab) {
+            htmx.ajax('GET', '/admin/ui/' + tab, {target: '#view', swap: 'innerHTML'});
+        }
+
+        document.addEventListener('htmx:afterSwap', function (evt) {
+            if (evt.detail.target.id !== 'view') return;
+            var m = (evt.detail.pathInfo.requestPath || '').match(/^\/admin\/ui\/(overview|devices|groups)$/);
+            if (m) {
+                history.replaceState(null, '', '#' + m[1]);
+                markActiveTab(m[1]);
+            }
+        });
+
+        window.addEventListener('hashchange', function () { loadTab(currentTab()); });
+
+        loadTab(currentTab());
     </script>
 </body>
 </html>

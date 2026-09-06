@@ -100,6 +100,7 @@ nav ul { display: flex; align-items: center; gap: 0.35rem; list-style: none; fle
     cursor: pointer;
 }
 .nav-link:hover { background: var(--muted-bg); color: var(--ink); }
+.nav-link.active { background: var(--accent-soft); color: var(--accent); }
 
 .logout-form { display: inline; margin-left: 0.5rem; }
 
