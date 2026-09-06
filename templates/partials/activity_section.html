@@ -1,0 +1,27 @@
+<section class="panel" id="activity-section">
+    <div class="panel-header">
+        <h2>Activity</h2>
+    </div>
+
+    {% if not events %}
+    <div class="empty-state">
+        Nothing logged yet. Admin actions, update offers, and completed OTAs will show up here.
+    </div>
+    {% else %}
+    <ul class="activity-feed">
+        {% for e in events %}
+        <li class="activity-row">
+            {% if e.kind == 'ota' %}
+            <span class="badge badge-success">OTA</span>
+            {% elif e.kind == 'offer' %}
+            <span class="badge badge-info">OFFER</span>
+            {% else %}
+            <span class="badge badge-muted">ADMIN</span>
+            {% endif %}
+            <span class="activity-message">{{ e.message }}</span>
+            <span class="activity-time text-muted">{{ e.ts_fmt }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>

@@ -9,7 +9,10 @@ from app.storage import (
     save_groups,
     get_group_adoption_stats,
     find_group_for_device,
+    load_events,
+    log_event,
 )
+from app.ota_inspect import inspect_ota_package
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
@@ -17,6 +20,7 @@ router = APIRouter()
 templates = Jinja2Templates(directory="templates")
 
 ACTIVE_WINDOW_SECONDS = 600
+STALE_AFTER_DAYS = 30
 
 
 def _parse_serials(raw: str) -> list:
@@ -42,61 +46,29 @@ def _get_group(groups: list, name: str) -> dict:
     return group
 
 
-@router.get("/dashboard", response_class=HTMLResponse)
-def get_dashboard(request: Request):
-    return templates.TemplateResponse(request, "base.html")
+def _fmt_ts(value):
+    seen = _parse_last_seen(value or "")
+    return seen.strftime("%Y-%m-%d %H:%M") if seen else (value or "—")
 
 
-@router.get("/ui/overview", response_class=HTMLResponse)
-def ui_overview(request: Request):
-    devices = get_all_devices()
-    groups = load_groups()
-
-    now = datetime.utcnow()
-
-    def _is_active(d):
-        seen = _parse_last_seen(d.get("last_seen", ""))
-        return seen is not None and (now - seen).total_seconds() < ACTIVE_WINDOW_SECONDS
-
-    total_devices = len(devices)
-    active_devices = sum(1 for d in devices.values() if _is_active(d))
-    enabled_groups = sum(1 for g in groups if g.get("config", {}).get("enabled", False))
-    total_groups = len(groups)
-
-    # Fleet-wide adoption: devices currently on the latest build of their group
-    fleet_adopted = 0
-    fleet_in_scope = 0
-    for g in groups:
-        if not g.get("config", {}).get("enabled", False):
-            continue
-        stats = get_group_adoption_stats(g, devices)
-        fleet_adopted += stats["adopted"]
-        fleet_in_scope += stats["total"]
-
-    adoption_pct = round(fleet_adopted / fleet_in_scope * 100) if fleet_in_scope else 0
-
-    return templates.TemplateResponse(request, "partials/overview.html", {
-        "total_devices": total_devices,
-        "active_devices": active_devices,
-        "total_groups": total_groups,
-        "enabled_groups": enabled_groups,
-        "fleet_adopted": fleet_adopted,
-        "fleet_in_scope": fleet_in_scope,
-        "adoption_pct": adoption_pct,
-    })
-
-
-@router.get("/ui/devices", response_class=HTMLResponse)
-def ui_devices(request: Request):
+def _content_context(show_all: bool = False) -> dict:
     devices = get_all_devices()
     groups = sorted(load_groups(), key=lambda g: g.get("priority", 0), reverse=True)
-
     now = datetime.utcnow()
-    rows = []
+
+    # --- devices ---
+    device_rows = []
+    hidden_count = 0
+    active_devices = 0
     for sn, data in devices.items():
         seen = _parse_last_seen(data.get("last_seen", ""))
         is_active = seen is not None and (now - seen).total_seconds() < ACTIVE_WINDOW_SECONDS
-        last_seen_fmt = seen.strftime("%Y-%m-%d %H:%M") if seen else data.get("last_seen", "—")
+        if is_active:
+            active_devices += 1
+
+        if not show_all and seen is not None and (now - seen).days >= STALE_AFTER_DAYS:
+            hidden_count += 1
+            continue
 
         group = find_group_for_device(sn, groups)
 
@@ -127,33 +99,28 @@ def ui_devices(request: Request):
             else:
                 status = "pending"
 
-        rows.append({
+        device_rows.append({
             "serial": sn,
             "build_id": data.get("build_id", "—"),
             "group_name": group["name"] if group else None,
             "status": status,
             "progress": update_progress,
             "is_active": is_active,
-            "last_seen_fmt": last_seen_fmt,
+            "last_seen_fmt": seen.strftime("%Y-%m-%d %H:%M") if seen else data.get("last_seen", "—"),
         })
 
-    return templates.TemplateResponse(request, "partials/devices.html", {
-        "devices": rows,
-        "groups": groups,
-    })
-
-
-@router.get("/ui/groups", response_class=HTMLResponse)
-def ui_groups(request: Request):
-    groups = sorted(load_groups(), key=lambda g: g.get("priority", 0), reverse=True)
-    devices = get_all_devices()
-
-    rows = []
+    # --- groups ---
+    group_rows = []
+    fleet_adopted = 0
+    fleet_in_scope = 0
     for g in groups:
         config = g.get("config", {})
         stats = get_group_adoption_stats(g, devices)
-        pct = round(stats["adopted"] / stats["total"] * 100) if stats["total"] else None
-        rows.append({
+        pct = round(stats["adopted"] / stats["total"] * 100) if stats["total"] else 0
+        if config.get("enabled", False):
+            fleet_adopted += stats["adopted"]
+            fleet_in_scope += stats["total"]
+        group_rows.append({
             "name": g["name"],
             "priority": g.get("priority", 0),
             "latest_build_id": config.get("latest_build_id"),
@@ -163,12 +130,82 @@ def ui_groups(request: Request):
             "pct": pct,
         })
 
-    return templates.TemplateResponse(request, "partials/groups.html", {"groups": rows})
+    adoption_pct = round(fleet_adopted / fleet_in_scope * 100) if fleet_in_scope else 0
+
+    events = [
+        {"kind": e.get("kind", "admin"), "message": e.get("message", ""), "ts_fmt": _fmt_ts(e.get("ts"))}
+        for e in load_events(50)
+    ]
+
+    return {
+        "total_devices": len(devices),
+        "active_devices": active_devices,
+        "total_groups": len(groups),
+        "enabled_groups": sum(1 for r in group_rows if r["enabled"]),
+        "fleet_adopted": fleet_adopted,
+        "fleet_in_scope": fleet_in_scope,
+        "adoption_pct": adoption_pct,
+        "groups": group_rows,
+        "devices": device_rows,
+        "hidden_count": hidden_count,
+        "show_all": show_all,
+        "stale_days": STALE_AFTER_DAYS,
+        "events": events,
+    }
+
+
+@router.get("/dashboard", response_class=HTMLResponse)
+def get_dashboard(request: Request):
+    return templates.TemplateResponse(request, "base.html", _content_context())
+
+
+@router.get("/ui/content", response_class=HTMLResponse)
+def ui_content(request: Request, show_all: bool = False):
+    return templates.TemplateResponse(request, "partials/content.html", _content_context(show_all))
+
+
+@router.get("/ui/devices", response_class=HTMLResponse)
+def ui_devices_section(request: Request, show_all: bool = False):
+    """Just the devices section — used by the offline-filter toggle."""
+    return templates.TemplateResponse(request, "partials/devices_section.html", _content_context(show_all))
 
 
 @router.get("/ui/groups/create-form", response_class=HTMLResponse)
 def ui_create_group_form(request: Request):
-    return templates.TemplateResponse(request, "partials/group_create_form.html")
+    return templates.TemplateResponse(request, "partials/group_create_form.html", {
+        "payload_offset": 0, "payload_size": "", "headers_text": "",
+    })
+
+
+@router.post("/ui/ota-inspect", response_class=HTMLResponse)
+def ui_ota_inspect(
+    request: Request,
+    update_url: str = Form(default=""),
+    payload_offset: str = Form(default="0"),
+    payload_size: str = Form(default=""),
+    payload_headers: str = Form(default=""),
+):
+    """Fill the payload fields by reading the remote update.zip via Range requests."""
+    ctx = {  # echo current values back so a failed fetch loses nothing
+        "payload_offset": payload_offset,
+        "payload_size": payload_size,
+        "headers_text": payload_headers,
+    }
+    url = update_url.strip()
+    if not url.startswith(("http://", "https://")):
+        ctx["inspect_error"] = "Enter the update package URL first."
+    else:
+        try:
+            meta = inspect_ota_package(url)
+            ctx = {
+                "payload_offset": meta["payload_offset"],
+                "payload_size": meta["payload_size"],
+                "headers_text": "\n".join(meta["payload_headers"]),
+                "inspect_ok": True,
+            }
+        except Exception as e:
+            ctx["inspect_error"] = f"Could not read package metadata: {e}"
+    return templates.TemplateResponse(request, "partials/payload_fields.html", ctx)
 
 
 @router.post("/ui/groups/create", response_class=HTMLResponse)
@@ -193,10 +230,11 @@ def ui_create_group(
         return HTMLResponse(content=f"Group '{name}' already exists.", status_code=400)
 
     headers_list = [h.strip() for h in payload_headers.split("\n") if h.strip()]
+    serials = _parse_serials(allowlist)
 
     groups.append({
         "name": name,
-        "allowlist": _parse_serials(allowlist),
+        "allowlist": serials,
         "priority": priority,
         "config": {
             "enabled": enabled == "true",
@@ -208,17 +246,22 @@ def ui_create_group(
         },
     })
     save_groups(groups)
-    return ui_groups(request)
+    log_event("admin", f"Group '{name}' created — build {latest_build_id}, "
+                       f"{len(serials)} devices, {'enabled' if enabled == 'true' else 'disabled'}")
+    return ui_content(request)
 
 
 @router.get("/ui/groups/{name}/edit-form", response_class=HTMLResponse)
 def ui_get_edit_form(request: Request, name: str):
     groups = load_groups()
     group = _get_group(groups, name)
+    config = group.get("config", {})
     return templates.TemplateResponse(request, "partials/group_edit_form.html", {
         "group": group,
-        "config": group.get("config", {}),
-        "headers_text": "\n".join(group.get("config", {}).get("payload_headers", [])),
+        "config": config,
+        "payload_offset": config.get("payload_offset", 0),
+        "payload_size": config.get("payload_size", ""),
+        "headers_text": "\n".join(config.get("payload_headers", [])),
     })
 
 
@@ -247,7 +290,8 @@ def ui_edit_group(
             })
             g["priority"] = priority
     save_groups(groups)
-    return ui_groups(request)
+    log_event("admin", f"Group '{name}' updated — build {latest_build_id}")
+    return ui_content(request)
 
 
 @router.get("/ui/groups/{name}/devices-form", response_class=HTMLResponse)
@@ -295,10 +339,16 @@ def ui_set_group_devices(
         s = s.strip()
         if s:
             new_allowlist[s] = True
+
+    before = set(group.get("allowlist", []))
     group["allowlist"] = list(new_allowlist)
+    after = set(group["allowlist"])
 
     save_groups(groups)
-    return ui_groups(request)
+    added, removed = len(after - before), len(before - after)
+    log_event("admin", f"Group '{name}' membership updated — "
+                       f"{len(after)} devices (+{added}/-{removed})")
+    return ui_content(request)
 
 
 @router.post("/ui/devices/{serial}/assign-group", response_class=HTMLResponse)
@@ -314,17 +364,22 @@ def ui_assign_device_group(request: Request, serial: str, group: str = Form(defa
         target = _get_group(groups, group)
         target["allowlist"].append(serial)
     save_groups(groups)
-    return ui_devices(request)
+    log_event("admin", f"{serial} assigned to group '{group}'" if group
+              else f"{serial} removed from all groups")
+    return ui_content(request)
 
 
 @router.post("/ui/groups/{name}/toggle", response_class=HTMLResponse)
 def ui_toggle_group(request: Request, name: str):
     groups = load_groups()
+    new_state = None
     for g in groups:
         if g["name"] == name:
             g["config"]["enabled"] = not g["config"]["enabled"]
+            new_state = g["config"]["enabled"]
     save_groups(groups)
-    return ui_groups(request)
+    log_event("admin", f"Group '{name}' {'enabled' if new_state else 'disabled'}")
+    return ui_content(request)
 
 
 @router.post("/ui/groups/{name}/delete", response_class=HTMLResponse)
@@ -332,7 +387,8 @@ def ui_delete_group(request: Request, name: str):
     groups = load_groups()
     groups = [g for g in groups if g["name"] != name]
     save_groups(groups)
-    return ui_groups(request)
+    log_event("admin", f"Group '{name}' deleted")
+    return ui_content(request)
 
 
 # --- JSON API ---
@@ -353,6 +409,8 @@ def create_or_update_group(group: GroupModel):
     updated_groups.append(group.dict())
 
     save_groups(updated_groups)
+    log_event("admin", f"Group '{group.name}' created/updated via API — "
+                       f"build {group.config.latest_build_id}")
     return {"status": "success", "message": f"Group '{group.name}' updated."}
 
 
@@ -366,6 +424,7 @@ def delete_group(name: str):
         raise HTTPException(status_code=404, detail="Group not found")
 
     save_groups(new_groups)
+    log_event("admin", f"Group '{name}' deleted via API")
     return {"status": "success", "message": f"Group '{name}' deleted."}
 
 

@@ -1,4 +1,4 @@
-<form hx-post="/admin/ui/groups/create" hx-target="#view">
+<form hx-post="/admin/ui/groups/create" hx-target="#content">
     <h3>Create Update Group</h3>
 
     <div class="form-grid">
@@ -12,34 +12,24 @@
         </div>
     </div>
 
-    <div class="form-grid">
-        <div class="form-group">
-            <label for="update-url">Update URL <span class="req">*</span></label>
-            <input type="text" id="update-url" name="update_url" required placeholder="https://cdn.example.com/update.zip">
-        </div>
-        <div class="form-group form-group-check">
-            <label class="check-label">
-                <input type="checkbox" id="enabled-check" name="enabled" value="true" checked>
-                Enabled
-            </label>
-        </div>
-    </div>
-
-    <div class="form-grid">
-        <div class="form-group">
-            <label for="payload-offset">Payload Offset</label>
-            <input type="number" id="payload-offset" name="payload_offset" value="0">
-        </div>
-        <div class="form-group">
-            <label for="payload-size">Payload Size <span class="req">*</span></label>
-            <input type="number" id="payload-size" name="payload_size" required>
-        </div>
-    </div>
-
     <div class="form-group">
-        <label for="payload-headers">Payload Headers <span class="label-hint">(one per line)</span></label>
-        <textarea id="payload-headers" name="payload_headers" rows="4" placeholder="FILE_HASH=...&#10;FILE_SIZE=...&#10;METADATA_HASH=..."></textarea>
+        <label for="update-url">Update URL <span class="req">*</span></label>
+        <div class="url-row">
+            <input type="text" id="update-url" name="update_url" required placeholder="https://.../update.zip">
+            <button type="button" class="btn-secondary" hx-post="/admin/ui/ota-inspect"
+                    hx-include="closest form" hx-target="#payload-fields">Fetch from URL</button>
+        </div>
+        <small class="label-hint">Fetch reads the package remotely and fills offset, size, and headers for you.</small>
     </div>
+
+    <div class="form-group form-group-check">
+        <label class="check-label">
+            <input type="checkbox" id="enabled-check" name="enabled" value="true" checked>
+            Enabled
+        </label>
+    </div>
+
+    {% include "partials/payload_fields.html" %}
 
     <div class="form-grid">
         <div class="form-group">

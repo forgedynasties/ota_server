@@ -1,0 +1,25 @@
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">{{ total_devices }}</div>
+        <div class="stat-label">Devices <span class="stat-sub">· {{ active_devices }} online</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ total_groups }}</div>
+        <div class="stat-label">Groups <span class="stat-sub">· {{ enabled_groups }} enabled</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ fleet_adopted }}<span class="stat-denominator">/{{ fleet_in_scope }}</span></div>
+        <div class="stat-label">Fleet on latest build</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ adoption_pct }}%</div>
+        <div class="stat-label">Rollout adoption</div>
+        <div class="progress-track"><div class="progress-fill" style="width: {{ adoption_pct }}%;"></div></div>
+    </div>
+</div>
+
+{% include "partials/groups_section.html" %}
+
+{% include "partials/devices_section.html" %}
+
+{% include "partials/activity_section.html" %}

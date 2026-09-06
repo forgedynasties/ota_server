@@ -1,4 +1,4 @@
-<form hx-post="/admin/ui/groups/{{ group.name | urlencode }}/edit" hx-target="#view">
+<form hx-post="/admin/ui/groups/{{ group.name | urlencode }}/edit" hx-target="#content">
     <h3>Edit Group: {{ group.name }}</h3>
 
     <div class="form-grid">
@@ -8,25 +8,15 @@
         </div>
         <div class="form-group">
             <label for="update-url">Update URL <span class="req">*</span></label>
-            <input type="text" id="update-url" name="update_url" value="{{ config.update_url }}" required>
+            <div class="url-row">
+                <input type="text" id="update-url" name="update_url" value="{{ config.update_url }}" required>
+                <button type="button" class="btn-secondary" hx-post="/admin/ui/ota-inspect"
+                        hx-include="closest form" hx-target="#payload-fields">Fetch from URL</button>
+            </div>
         </div>
     </div>
 
-    <div class="form-grid">
-        <div class="form-group">
-            <label for="payload-offset">Payload Offset</label>
-            <input type="number" id="payload-offset" name="payload_offset" value="{{ config.payload_offset }}">
-        </div>
-        <div class="form-group">
-            <label for="payload-size">Payload Size <span class="req">*</span></label>
-            <input type="number" id="payload-size" name="payload_size" value="{{ config.payload_size }}" required>
-        </div>
-    </div>
-
-    <div class="form-group">
-        <label for="payload-headers">Payload Headers <span class="label-hint">(one per line)</span></label>
-        <textarea id="payload-headers" name="payload_headers" rows="5">{{ headers_text }}</textarea>
-    </div>
+    {% include "partials/payload_fields.html" %}
 
     <div class="form-grid">
         <div class="form-group">

@@ -1,0 +1,49 @@
+<section class="panel" id="groups-section">
+    <div class="panel-header">
+        <h2>Update Groups</h2>
+        <button class="btn-primary" hx-get="/admin/ui/groups/create-form" hx-target="#modal-content" onclick="openModal()">+ New Group</button>
+    </div>
+
+    {% if not groups %}
+    <div class="empty-state">
+        No update groups yet. Create one to start rolling out a build to devices.
+    </div>
+    {% else %}
+    <div class="group-grid">
+        {% for g in groups %}
+        <article class="group-card {{ 'is-enabled' if g.enabled else 'is-disabled' }}">
+            <div class="group-card-head">
+                <div>
+                    <h3>{{ g.name }}</h3>
+                    <code>{{ g.latest_build_id }}</code>
+                </div>
+                <label class="switch" title="{{ 'Rollout enabled — devices in this group are offered this build' if g.enabled else 'Rollout paused' }}">
+                    <input type="checkbox" {% if g.enabled %}checked{% endif %}
+                           hx-post="/admin/ui/groups/{{ g.name | urlencode }}/toggle" hx-target="#content">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="group-card-body">
+                <div class="adoption-line">
+                    <span><strong>{{ g.stats.adopted }}</strong> of <strong>{{ g.stats.total }}</strong> updated</span>
+                    <span class="text-muted">{{ g.pct }}%</span>
+                </div>
+                <div class="progress-track"><div class="progress-fill" style="width: {{ g.pct }}%;"></div></div>
+                <div class="group-meta text-muted">
+                    {{ g.device_count }} device{{ '' if g.device_count == 1 else 's' }} assigned
+                    {% if g.stats.offered %} · {{ g.stats.offered }} update{{ '' if g.stats.offered == 1 else 's' }} in flight{% endif %}
+                    {% if g.priority %} · priority {{ g.priority }}{% endif %}
+                </div>
+            </div>
+
+            <div class="group-card-foot">
+                <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/devices-form" hx-target="#modal-content" onclick="openModal()">Devices</button>
+                <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/edit-form" hx-target="#modal-content" onclick="openModal()">Edit</button>
+                <button class="btn-outline btn-small btn-danger-outline" hx-post="/admin/ui/groups/{{ g.name | urlencode }}/delete" hx-confirm="Delete group &quot;{{ g.name }}&quot;? Its devices will become unassigned." hx-target="#content">Delete</button>
+            </div>
+        </article>
+        {% endfor %}
+    </div>
+    {% endif %}
+</section>

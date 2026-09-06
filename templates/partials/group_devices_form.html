@@ -1,4 +1,4 @@
-<form id="member-picker" hx-post="/admin/ui/groups/{{ group.name | urlencode }}/devices" hx-target="#view">
+<form id="member-picker" hx-post="/admin/ui/groups/{{ group.name | urlencode }}/devices" hx-target="#content">
     <h3>Manage Devices: {{ group.name }}</h3>
     <p class="text-muted">Checked devices are members of this group. <span id="member-count">{{ member_count }}</span> selected.</p>
 

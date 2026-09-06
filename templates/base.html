@@ -4,29 +4,26 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>OTA Admin</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%233556c9'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='13' fill='%23fff'>OTA</text></svg>">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232f54b8'/><text x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='bold' font-size='13' fill='%23fff'>OTA</text></svg>">
     <link rel="stylesheet" href="/static/css/admin.css">
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
 </head>
 <body>
-    <nav>
-        <div class="nav-brand">
-            <span class="nav-logo">OTA</span>
-            <strong>Update Server</strong>
+    <header class="topbar">
+        <div class="topbar-inner">
+            <div class="nav-brand">
+                <span class="nav-logo">OTA</span>
+                <strong>Update Server</strong>
+            </div>
+            <form method="post" action="/admin/logout">
+                <button type="submit" class="btn-ghost">Log out</button>
+            </form>
         </div>
-        <ul>
-            <li><button class="nav-link" data-tab="overview" hx-get="/admin/ui/overview" hx-target="#view">Overview</button></li>
-            <li><button class="nav-link" data-tab="devices" hx-get="/admin/ui/devices" hx-target="#view">Devices</button></li>
-            <li><button class="nav-link" data-tab="groups" hx-get="/admin/ui/groups" hx-target="#view">Groups</button></li>
-            <li>
-                <form method="post" action="/admin/logout" class="logout-form">
-                    <button type="submit" class="btn-outline btn-small">Log out</button>
-                </form>
-            </li>
-        </ul>
-    </nav>
+    </header>
 
-    <main id="view"></main>
+    <main id="content">
+        {% include "partials/content.html" %}
+    </main>
 
     <div id="modal" class="modal">
         <div class="modal-content-wrapper" id="modal-content"></div>
@@ -50,39 +47,17 @@
         });
 
         document.addEventListener('htmx:afterSwap', function(evt) {
-            if (evt.detail.xhr.status === 200 && evt.detail.target.id === 'view') closeModal();
+            if (evt.detail.xhr.status === 200 && evt.detail.target.id === 'content') closeModal();
         });
 
-        // The active tab lives in the URL hash so a reload stays on the same tab.
-        var TABS = ['overview', 'devices', 'groups'];
-
-        function currentTab() {
-            var h = location.hash.replace('#', '');
-            return TABS.indexOf(h) !== -1 ? h : 'overview';
-        }
-
-        function markActiveTab(tab) {
-            document.querySelectorAll('.nav-link[data-tab]').forEach(function (btn) {
-                btn.classList.toggle('active', btn.dataset.tab === tab);
+        // Device search — delegated so it survives htmx swaps.
+        document.addEventListener('input', function(e) {
+            if (e.target.id !== 'device-search') return;
+            var q = e.target.value.trim().toLowerCase();
+            document.querySelectorAll('#devices-section tbody tr').forEach(function(tr) {
+                tr.style.display = (tr.dataset.search || '').indexOf(q) === -1 ? 'none' : '';
             });
-        }
-
-        function loadTab(tab) {
-            htmx.ajax('GET', '/admin/ui/' + tab, {target: '#view', swap: 'innerHTML'});
-        }
-
-        document.addEventListener('htmx:afterSwap', function (evt) {
-            if (evt.detail.target.id !== 'view') return;
-            var m = (evt.detail.pathInfo.requestPath || '').match(/^\/admin\/ui\/(overview|devices|groups)$/);
-            if (m) {
-                history.replaceState(null, '', '#' + m[1]);
-                markActiveTab(m[1]);
-            }
         });
-
-        window.addEventListener('hashchange', function () { loadTab(currentTab()); });
-
-        loadTab(currentTab());
     </script>
 </body>
 </html>

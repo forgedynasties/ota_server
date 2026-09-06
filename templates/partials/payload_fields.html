@@ -1,0 +1,24 @@
+<div id="payload-fields">
+    {% if inspect_error %}
+    <div class="info-box danger">{{ inspect_error }}</div>
+    {% endif %}
+    {% if inspect_ok %}
+    <div class="info-box success">Payload metadata fetched — review the values below, then save.</div>
+    {% endif %}
+
+    <div class="form-grid">
+        <div class="form-group">
+            <label for="payload-offset">Payload Offset</label>
+            <input type="number" id="payload-offset" name="payload_offset" value="{{ payload_offset }}">
+        </div>
+        <div class="form-group">
+            <label for="payload-size">Payload Size <span class="req">*</span></label>
+            <input type="number" id="payload-size" name="payload_size" value="{{ payload_size }}" required>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="payload-headers">Payload Headers <span class="label-hint">(one per line)</span></label>
+        <textarea id="payload-headers" name="payload_headers" rows="4" placeholder="FILE_HASH=...&#10;FILE_SIZE=...&#10;METADATA_HASH=...">{{ headers_text }}</textarea>
+    </div>
+</div>

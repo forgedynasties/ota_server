@@ -7,6 +7,8 @@ DATA_DIR = "data"
 DEVICES_FILE = os.path.join(DATA_DIR, "devices.json")
 CONFIG_FILE = os.path.join(DATA_DIR, "update_config.json")
 GROUPS_FILE = os.path.join(DATA_DIR, "groups.json")
+EVENTS_FILE = os.path.join(DATA_DIR, "events.json")
+MAX_EVENTS = 1000
 
 _lock = threading.Lock()
 
@@ -28,6 +30,34 @@ def _ensure_files():
         _atomic_write_json(DEVICES_FILE, {})
     if not os.path.exists(GROUPS_FILE):
         _atomic_write_json(GROUPS_FILE, [])
+
+
+def log_event(kind: str, message: str):
+    """Append to the activity log. kind: admin | offer | ota"""
+    _ensure_files()
+    with _lock:
+        try:
+            with open(EVENTS_FILE, "r") as f:
+                events = json.load(f)
+        except Exception:
+            events = []
+        events.append({
+            "ts": datetime.utcnow().isoformat(),
+            "kind": kind,
+            "message": message,
+        })
+        _atomic_write_json(EVENTS_FILE, events[-MAX_EVENTS:])
+
+
+def load_events(limit: int = 100) -> list:
+    """Newest first."""
+    try:
+        with _lock:
+            with open(EVENTS_FILE, "r") as f:
+                events = json.load(f)
+    except Exception:
+        return []
+    return list(reversed(events[-limit:]))
 
 
 def load_devices() -> dict:
@@ -62,6 +92,8 @@ def update_device(serial: str, build_id: str):
             and existing.get("update_offered_build") == build_id
             and not existing.get("update_adopted_at")):
         record["update_adopted_at"] = datetime.utcnow().isoformat()
+        log_event("ota", f"{serial} is now on {build_id} — OTA complete "
+                         f"(was {existing.get('build_id', 'unknown')})")
 
     devices[serial] = record
     save_devices(devices)
@@ -76,6 +108,8 @@ def record_update_offered(serial: str, build_id: str):
     # Reset adoption state when a new update build is being offered
     if dev.get("update_offered_build") != build_id:
         dev["update_adopted_at"] = None
+        log_event("offer", f"Offered {build_id} to {serial} "
+                           f"(currently on {dev.get('build_id', 'unknown')})")
     dev["update_offered_build"] = build_id
     dev["update_offered_at"] = datetime.utcnow().isoformat()
     save_devices(devices)
