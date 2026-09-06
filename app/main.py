@@ -1,5 +1,6 @@
 import logging
 from fastapi import Depends, FastAPI
+from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from app.auth import require_admin
 from app.routes import login, poll, update, admin
@@ -21,6 +22,10 @@ app = FastAPI(title="OTA Update Server")
 @app.on_event("startup")
 async def startup_event():
     logger.info("OTA Server starting up...")
+
+@app.get("/", include_in_schema=False)
+def index():
+    return RedirectResponse("/admin/dashboard")
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
 

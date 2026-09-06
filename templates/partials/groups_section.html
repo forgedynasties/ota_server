@@ -1,49 +1,68 @@
-<section class="panel" id="groups-section">
-    <div class="panel-header">
-        <h2>Update Groups</h2>
-        <button class="btn-primary" hx-get="/admin/ui/groups/create-form" hx-target="#modal-content" onclick="openModal()">+ New Group</button>
+<section class="container" id="groups-section">
+    <div class="container-header">
+        <div>
+            <h2>Update groups {% if groups %}<span class="count">({{ groups | length }})</span>{% endif %}</h2>
+            <p class="container-description">Each group targets an allowlist of devices with one build. Higher priority wins when a device is in several groups.</p>
+        </div>
+        <div class="header-actions">
+            <button class="btn" hx-get="/admin/ui/groups/create-form" hx-target="#modal-content" onclick="openModal()">Create group</button>
+        </div>
     </div>
 
     {% if not groups %}
     <div class="empty-state">
-        No update groups yet. Create one to start rolling out a build to devices.
+        <p><strong>No update groups</strong></p>
+        <p class="text-muted">Create a group to start rolling out a build to devices.</p>
     </div>
     {% else %}
-    <div class="group-grid">
-        {% for g in groups %}
-        <article class="group-card {{ 'is-enabled' if g.enabled else 'is-disabled' }}">
-            <div class="group-card-head">
-                <div>
-                    <h3>{{ g.name }}</h3>
-                    <code>{{ g.latest_build_id }}</code>
-                </div>
-                <label class="switch" title="{{ 'Rollout enabled — devices in this group are offered this build' if g.enabled else 'Rollout paused' }}">
-                    <input type="checkbox" {% if g.enabled %}checked{% endif %}
-                           hx-post="/admin/ui/groups/{{ g.name | urlencode }}/toggle" hx-target="#content">
-                    <span class="slider"></span>
-                </label>
-            </div>
-
-            <div class="group-card-body">
-                <div class="adoption-line">
-                    <span><strong>{{ g.stats.adopted }}</strong> of <strong>{{ g.stats.total }}</strong> updated</span>
-                    <span class="text-muted">{{ g.pct }}%</span>
-                </div>
-                <div class="progress-track"><div class="progress-fill" style="width: {{ g.pct }}%;"></div></div>
-                <div class="group-meta text-muted">
-                    {{ g.device_count }} device{{ '' if g.device_count == 1 else 's' }} assigned
-                    {% if g.stats.offered %} · {{ g.stats.offered }} update{{ '' if g.stats.offered == 1 else 's' }} in flight{% endif %}
-                    {% if g.priority %} · priority {{ g.priority }}{% endif %}
-                </div>
-            </div>
-
-            <div class="group-card-foot">
-                <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/devices-form" hx-target="#modal-content" onclick="openModal()">Devices</button>
-                <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/edit-form" hx-target="#modal-content" onclick="openModal()">Edit</button>
-                <button class="btn-outline btn-small btn-danger-outline" hx-post="/admin/ui/groups/{{ g.name | urlencode }}/delete" hx-confirm="Delete group &quot;{{ g.name }}&quot;? Its devices will become unassigned." hx-target="#content">Delete</button>
-            </div>
-        </article>
-        {% endfor %}
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Build</th>
+                    <th>Rollout</th>
+                    <th>Devices</th>
+                    <th>Adoption</th>
+                    <th>Priority</th>
+                    <th class="th-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for g in groups %}
+                <tr>
+                    <td><strong>{{ g.name }}</strong></td>
+                    <td><code>{{ g.latest_build_id }}</code></td>
+                    <td>
+                        <label class="switch" title="{{ 'Rollout active' if g.enabled else 'Rollout paused' }}">
+                            <input type="checkbox" {% if g.enabled %}checked{% endif %}
+                                   hx-post="/admin/ui/groups/{{ g.name | urlencode }}/toggle" hx-target="#content">
+                            <span class="slider"></span>
+                        </label>
+                        <span class="status {{ 'status-success' if g.enabled else 'status-muted' }}">{{ 'Active' if g.enabled else 'Paused' }}</span>
+                    </td>
+                    <td>{{ g.device_count }}</td>
+                    <td>
+                        {% if g.stats.total > 0 %}
+                        <div class="adoption-cell">
+                            <span>{{ g.stats.adopted }}/{{ g.stats.total }} ({{ g.pct }}%)</span>
+                            <div class="progress-track"><div class="progress-fill" style="width: {{ g.pct }}%;"></div></div>
+                        </div>
+                        {% if g.stats.offered %}<div class="text-muted small">{{ g.stats.offered }} in progress</div>{% endif %}
+                        {% else %}
+                        <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ g.priority }}</td>
+                    <td class="td-actions">
+                        <button class="btn btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/devices-form" hx-target="#modal-content" onclick="openModal()">Manage devices</button>
+                        <button class="btn btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/edit-form" hx-target="#modal-content" onclick="openModal()">Edit</button>
+                        <button class="btn btn-small btn-danger" hx-post="/admin/ui/groups/{{ g.name | urlencode }}/delete" hx-confirm="Delete group &quot;{{ g.name }}&quot;? Its devices will become unassigned." hx-target="#content">Delete</button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
     {% endif %}
 </section>

@@ -1,15 +1,18 @@
-<section class="panel" id="devices-section">
-    <div class="panel-header">
-        <h2>Devices {% if devices %}<span class="count-chip">{{ devices | length }}</span>{% endif %}</h2>
-        <div class="panel-tools">
-            <input type="search" id="device-search" placeholder="Search serial, build, group…" autocomplete="off">
+<section class="container" id="devices-section">
+    <div class="container-header">
+        <div>
+            <h2>Devices {% if devices %}<span class="count">({{ devices | length }}{% if hidden_count %} of {{ devices | length + hidden_count }}{% endif %})</span>{% endif %}</h2>
+            <p class="container-description">Devices register automatically when they poll the server. Assign a device to a group to include it in a rollout.</p>
+        </div>
+        <div class="header-actions">
+            <input type="search" id="device-search" placeholder="Find devices" autocomplete="off">
             {% if hidden_count %}
-            <button class="btn-outline btn-small" hx-get="/admin/ui/devices?show_all=1" hx-target="#devices-section" hx-swap="outerHTML">
-                Show {{ hidden_count }} offline &gt; {{ stale_days }}d
+            <button class="btn btn-small" hx-get="/admin/ui/devices?show_all=1" hx-target="#devices-section" hx-swap="outerHTML">
+                Show {{ hidden_count }} inactive
             </button>
             {% elif show_all %}
-            <button class="btn-outline btn-small" hx-get="/admin/ui/devices" hx-target="#devices-section" hx-swap="outerHTML">
-                Hide offline &gt; {{ stale_days }}d
+            <button class="btn btn-small" hx-get="/admin/ui/devices" hx-target="#devices-section" hx-swap="outerHTML">
+                Hide devices inactive over {{ stale_days }} days
             </button>
             {% endif %}
         </div>
@@ -18,9 +21,11 @@
     {% if not devices %}
     <div class="empty-state">
         {% if hidden_count %}
-        All {{ hidden_count }} known devices have been offline for over {{ stale_days }} days.
+        <p><strong>No recently active devices</strong></p>
+        <p class="text-muted">All {{ hidden_count }} known devices have been offline for over {{ stale_days }} days.</p>
         {% else %}
-        No devices have checked in yet. Devices appear here automatically as they poll the server.
+        <p><strong>No devices yet</strong></p>
+        <p class="text-muted">Devices appear here automatically as they poll the server.</p>
         {% endif %}
     </div>
     {% else %}
@@ -28,10 +33,10 @@
         <table>
             <thead>
                 <tr>
-                    <th>Serial Number</th>
+                    <th>Serial number</th>
                     <th>Build</th>
-                    <th>Update Status</th>
-                    <th>Last Check-in</th>
+                    <th>Update status</th>
+                    <th>Last check-in</th>
                     <th>Group</th>
                 </tr>
             </thead>
@@ -40,34 +45,33 @@
                 <tr data-search="{{ d.serial | lower }} {{ d.build_id | lower }} {{ (d.group_name or 'unassigned') | lower }}">
                     <td>
                         <span class="active-dot {{ 'on' if d.is_active else 'off' }}" title="{{ 'Online (seen < 10 min ago)' if d.is_active else 'Offline' }}"></span>
-                        <strong class="mono">{{ d.serial }}</strong>
+                        <span class="mono">{{ d.serial }}</span>
                     </td>
                     <td><code>{{ d.build_id }}</code></td>
                     <td>
-                        {% if d.status == 'downloading' or d.status == 'installing' %}
-                        <span class="badge badge-info">{{ d.status | upper }}</span>
-                        <div class="progress-row">
-                            <div class="progress-track"><div class="progress-fill" style="width: {{ d.progress }}%;"></div></div>
-                            <small>{{ d.progress }}%</small>
-                        </div>
+                        {% if d.status == 'downloading' %}
+                        <span class="status status-info">Downloading · {{ d.progress }}%</span>
+                        <div class="progress-track narrow"><div class="progress-fill" style="width: {{ d.progress }}%;"></div></div>
+                        {% elif d.status == 'installing' %}
+                        <span class="status status-info">Installing{% if d.progress %} · {{ d.progress }}%{% endif %}</span>
                         {% elif d.status == 'failed' %}
-                        <span class="badge badge-danger">UPDATE FAILED</span>
+                        <span class="status status-error">Update failed</span>
                         {% elif d.status == 'unassigned' %}
-                        <span class="badge badge-muted">UNASSIGNED</span>
+                        <span class="status status-muted">Unassigned</span>
                         {% elif d.status == 'up_to_date' %}
-                        <span class="badge badge-success">UP TO DATE</span>
+                        <span class="status status-success">Up to date</span>
                         {% elif d.status == 'offered' %}
-                        <span class="badge badge-info">OFFERED</span>
+                        <span class="status status-info">Update offered</span>
                         {% else %}
-                        <span class="badge badge-warn">PENDING</span>
+                        <span class="status status-warn">Pending</span>
                         {% endif %}
                     </td>
-                    <td><small>{{ d.last_seen_fmt }}</small></td>
+                    <td class="text-muted">{{ d.last_seen_fmt }}</td>
                     <td>
                         <select name="group" class="row-select"
                                 hx-post="/admin/ui/devices/{{ d.serial | urlencode }}/assign-group"
                                 hx-target="#content" hx-trigger="change">
-                            <option value="" {% if not d.group_name %}selected{% endif %}>— Unassigned —</option>
+                            <option value="" {% if not d.group_name %}selected{% endif %}>Unassigned</option>
                             {% for g in groups %}
                             <option value="{{ g.name }}" {% if d.group_name == g.name %}selected{% endif %}>{{ g.name }}</option>
                             {% endfor %}

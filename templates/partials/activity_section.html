@@ -1,27 +1,44 @@
-<section class="panel" id="activity-section">
-    <div class="panel-header">
-        <h2>Activity</h2>
+<section class="container" id="activity-section">
+    <div class="container-header">
+        <div>
+            <h2>Activity {% if events %}<span class="count">({{ events | length }})</span>{% endif %}</h2>
+            <p class="container-description">Administrative changes, update offers, and completed OTA updates.</p>
+        </div>
     </div>
 
     {% if not events %}
     <div class="empty-state">
-        Nothing logged yet. Admin actions, update offers, and completed OTAs will show up here.
+        <p><strong>No activity yet</strong></p>
+        <p class="text-muted">Admin actions, update offers, and completed OTAs will be recorded here.</p>
     </div>
     {% else %}
-    <ul class="activity-feed">
-        {% for e in events %}
-        <li class="activity-row">
-            {% if e.kind == 'ota' %}
-            <span class="badge badge-success">OTA</span>
-            {% elif e.kind == 'offer' %}
-            <span class="badge badge-info">OFFER</span>
-            {% else %}
-            <span class="badge badge-muted">ADMIN</span>
-            {% endif %}
-            <span class="activity-message">{{ e.message }}</span>
-            <span class="activity-time text-muted">{{ e.ts_fmt }}</span>
-        </li>
-        {% endfor %}
-    </ul>
+    <div class="table-container scroll-y">
+        <table>
+            <thead>
+                <tr>
+                    <th class="th-time">Time (UTC)</th>
+                    <th class="th-type">Type</th>
+                    <th>Event</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for e in events %}
+                <tr>
+                    <td class="text-muted mono small">{{ e.ts_fmt }}</td>
+                    <td>
+                        {% if e.kind == 'ota' %}
+                        <span class="status status-success">OTA complete</span>
+                        {% elif e.kind == 'offer' %}
+                        <span class="status status-info">Offer</span>
+                        {% else %}
+                        <span class="status status-muted">Admin</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ e.message }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% endif %}
 </section>

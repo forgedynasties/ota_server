@@ -1,20 +1,28 @@
-<div class="stats-grid">
-    <div class="stat-card">
-        <div class="stat-number">{{ total_devices }}</div>
-        <div class="stat-label">Devices <span class="stat-sub">· {{ active_devices }} online</span></div>
+<div class="container">
+    <div class="container-header">
+        <h2>Fleet overview</h2>
     </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ total_groups }}</div>
-        <div class="stat-label">Groups <span class="stat-sub">· {{ enabled_groups }} enabled</span></div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ fleet_adopted }}<span class="stat-denominator">/{{ fleet_in_scope }}</span></div>
-        <div class="stat-label">Fleet on latest build</div>
-    </div>
-    <div class="stat-card">
-        <div class="stat-number">{{ adoption_pct }}%</div>
-        <div class="stat-label">Rollout adoption</div>
-        <div class="progress-track"><div class="progress-fill" style="width: {{ adoption_pct }}%;"></div></div>
+    <div class="kv-grid">
+        <div class="kv">
+            <div class="kv-label">Devices</div>
+            <div class="kv-value">{{ total_devices }}</div>
+            <div class="kv-detail">{{ active_devices }} online now</div>
+        </div>
+        <div class="kv">
+            <div class="kv-label">Update groups</div>
+            <div class="kv-value">{{ total_groups }}</div>
+            <div class="kv-detail">{{ enabled_groups }} with active rollout</div>
+        </div>
+        <div class="kv">
+            <div class="kv-label">On latest build</div>
+            <div class="kv-value">{{ fleet_adopted }}<span class="kv-denominator"> / {{ fleet_in_scope }}</span></div>
+            <div class="kv-detail">devices in active rollouts</div>
+        </div>
+        <div class="kv">
+            <div class="kv-label">Rollout adoption</div>
+            <div class="kv-value">{{ adoption_pct }}%</div>
+            <div class="progress-track"><div class="progress-fill" style="width: {{ adoption_pct }}%;"></div></div>
+        </div>
     </div>
 </div>
 
