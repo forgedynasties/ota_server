@@ -215,6 +215,17 @@ table td {
 
 table tbody tr:hover { background: #f4f7f9; }
 
+.th-sort {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.th-sort:hover, .th-sort.is-sorted { color: var(--primary); }
+
 .th-actions, .td-actions { text-align: right; white-space: nowrap; }
 .th-time { width: 150px; }
 .th-type { width: 130px; }

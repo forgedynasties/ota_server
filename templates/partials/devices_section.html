@@ -7,11 +7,11 @@
         <div class="header-actions">
             <input type="search" id="device-search" placeholder="Find devices" autocomplete="off">
             {% if hidden_count %}
-            <button class="btn btn-small" hx-get="/admin/ui/devices?show_all=1" hx-target="#devices-section" hx-swap="outerHTML">
+            <button class="btn btn-small" hx-get="/admin/ui/devices?show_all=1&sort={{ sort }}&dir={{ dir }}" hx-target="#devices-section" hx-swap="outerHTML">
                 Show {{ hidden_count }} inactive
             </button>
             {% elif show_all %}
-            <button class="btn btn-small" hx-get="/admin/ui/devices" hx-target="#devices-section" hx-swap="outerHTML">
+            <button class="btn btn-small" hx-get="/admin/ui/devices?sort={{ sort }}&dir={{ dir }}" hx-target="#devices-section" hx-swap="outerHTML">
                 Hide devices inactive over {{ stale_days }} days
             </button>
             {% endif %}
@@ -33,10 +33,22 @@
         <table>
             <thead>
                 <tr>
-                    <th>Serial number</th>
+                    <th>
+                        <button class="th-sort {{ 'is-sorted' if sort == 'serial' }}"
+                                hx-get="/admin/ui/devices?sort=serial&dir={{ 'desc' if sort == 'serial' and dir == 'asc' else 'asc' }}&show_all={{ 1 if show_all else 0 }}"
+                                hx-target="#devices-section" hx-swap="outerHTML">
+                            Serial number{% if sort == 'serial' %} {{ '▲' if dir == 'asc' else '▼' }}{% endif %}
+                        </button>
+                    </th>
                     <th>Build</th>
                     <th>Update status</th>
-                    <th>Last check-in</th>
+                    <th>
+                        <button class="th-sort {{ 'is-sorted' if sort == 'last_seen' }}"
+                                hx-get="/admin/ui/devices?sort=last_seen&dir={{ 'asc' if sort == 'last_seen' and dir == 'desc' else 'desc' }}&show_all={{ 1 if show_all else 0 }}"
+                                hx-target="#devices-section" hx-swap="outerHTML">
+                            Last check-in{% if sort == 'last_seen' %} {{ '▲' if dir == 'asc' else '▼' }}{% endif %}
+                        </button>
+                    </th>
                     <th>Group</th>
                 </tr>
             </thead>

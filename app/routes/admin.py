@@ -73,7 +73,7 @@ def _time_ago(seen, now):
     return f"{y} year{'s' if y != 1 else ''} ago"
 
 
-def _content_context(show_all: bool = False) -> dict:
+def _content_context(show_all: bool = False, sort_by: str = "last_seen", sort_dir: str = "desc") -> dict:
     devices = get_all_devices()
     groups = sorted(load_groups(), key=lambda g: g.get("priority", 0), reverse=True)
     now = datetime.utcnow()
@@ -130,7 +130,14 @@ def _content_context(show_all: bool = False) -> dict:
             "is_active": is_active,
             "last_seen_fmt": seen.strftime("%Y-%m-%d %H:%M") if seen else data.get("last_seen", "—"),
             "last_seen_ago": _time_ago(seen, now),
+            "_seen": seen,
         })
+
+    if sort_by == "serial":
+        device_rows.sort(key=lambda r: r["serial"], reverse=(sort_dir == "desc"))
+    else:  # last_seen; devices that never parsed a timestamp sort last
+        device_rows.sort(key=lambda r: (r["_seen"] is not None, r["_seen"] or datetime.min),
+                         reverse=(sort_dir == "desc"))
 
     # --- groups ---
     group_rows = []
@@ -173,6 +180,8 @@ def _content_context(show_all: bool = False) -> dict:
         "hidden_count": hidden_count,
         "show_all": show_all,
         "stale_days": STALE_AFTER_DAYS,
+        "sort": sort_by,
+        "dir": sort_dir,
         "events": events,
     }
 
@@ -188,9 +197,15 @@ def ui_content(request: Request, show_all: bool = False):
 
 
 @router.get("/ui/devices", response_class=HTMLResponse)
-def ui_devices_section(request: Request, show_all: bool = False):
-    """Just the devices section — used by the offline-filter toggle."""
-    return templates.TemplateResponse(request, "partials/devices_section.html", _content_context(show_all))
+def ui_devices_section(request: Request, show_all: bool = False,
+                       sort: str = "last_seen", dir: str = "desc"):
+    """Just the devices section — used by the offline filter and sort headers."""
+    if sort not in ("serial", "last_seen"):
+        sort = "last_seen"
+    if dir not in ("asc", "desc"):
+        dir = "desc"
+    return templates.TemplateResponse(request, "partials/devices_section.html",
+                                      _content_context(show_all, sort, dir))
 
 
 @router.get("/ui/groups/create-form", response_class=HTMLResponse)
