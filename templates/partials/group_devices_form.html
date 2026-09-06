@@ -1,0 +1,75 @@
+<form id="member-picker" hx-post="/admin/ui/groups/{{ group.name | urlencode }}/devices" hx-target="#view">
+    <h3>Manage Devices: {{ group.name }}</h3>
+    <p class="text-muted">Checked devices are members of this group. <span id="member-count">{{ member_count }}</span> selected.</p>
+
+    <div class="picker-toolbar">
+        <input type="search" id="picker-search" placeholder="Search serials…" autocomplete="off">
+        <button type="button" class="btn-outline btn-small" id="picker-all">Select visible</button>
+        <button type="button" class="btn-outline btn-small" id="picker-none">Clear visible</button>
+    </div>
+
+    <div class="picker-list">
+        {% if not device_rows %}
+        <div class="picker-empty text-muted">No devices have checked in yet — use the bulk field below to add serials.</div>
+        {% endif %}
+        {% for r in device_rows %}
+        <label class="picker-row" data-serial="{{ r.serial | lower }}">
+            <input type="checkbox" name="serials" value="{{ r.serial }}" {% if r.in_group %}checked{% endif %}>
+            <span class="mono picker-serial">{{ r.serial }}</span>
+            <span class="picker-meta text-muted">
+                {% if r.never_seen %}
+                never checked in
+                {% else %}
+                {% if r.is_active %}<span class="active-dot on"></span>{% endif %}{{ r.build_id }} · {{ r.last_seen_fmt }}
+                {% endif %}
+            </span>
+        </label>
+        {% endfor %}
+    </div>
+
+    <div class="form-group">
+        <label for="bulk-serials">Bulk add serials <span class="label-hint">(newline, comma, or space separated — added on save)</span></label>
+        <textarea id="bulk-serials" name="bulk_serials" rows="3" placeholder="AT070AA2600101 AT070AA2600102, AT070AA2600103"></textarea>
+    </div>
+
+    <div class="action-buttons">
+        <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Save Membership</button>
+    </div>
+</form>
+
+<script>
+(function () {
+    var picker = document.getElementById('member-picker');
+    var search = document.getElementById('picker-search');
+    var count = document.getElementById('member-count');
+
+    function rows() {
+        return Array.prototype.slice.call(picker.querySelectorAll('.picker-row'));
+    }
+    function updateCount() {
+        count.textContent = picker.querySelectorAll('input[name="serials"]:checked').length;
+    }
+    search.addEventListener('input', function () {
+        var q = search.value.trim().toLowerCase();
+        rows().forEach(function (row) {
+            row.style.display = row.dataset.serial.indexOf(q) === -1 ? 'none' : '';
+        });
+    });
+    document.getElementById('picker-all').addEventListener('click', function () {
+        rows().forEach(function (row) {
+            if (row.style.display !== 'none') row.querySelector('input').checked = true;
+        });
+        updateCount();
+    });
+    document.getElementById('picker-none').addEventListener('click', function () {
+        rows().forEach(function (row) {
+            if (row.style.display !== 'none') row.querySelector('input').checked = false;
+        });
+        updateCount();
+    });
+    picker.addEventListener('change', function (e) {
+        if (e.target.name === 'serials') updateCount();
+    });
+})();
+</script>

@@ -11,12 +11,23 @@ GROUPS_FILE = os.path.join(DATA_DIR, "groups.json")
 _lock = threading.Lock()
 
 
+def _atomic_write_json(path: str, data) -> None:
+    """Write JSON via a same-directory temp file + rename so a crash mid-write
+    can never leave a truncated file behind."""
+    tmp_path = f"{path}.tmp"
+    with open(tmp_path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, path)
+
+
 def _ensure_files():
     os.makedirs(DATA_DIR, exist_ok=True)
     if not os.path.exists(DEVICES_FILE):
-        with open(DEVICES_FILE, "w") as f: json.dump({}, f)
+        _atomic_write_json(DEVICES_FILE, {})
     if not os.path.exists(GROUPS_FILE):
-        with open(GROUPS_FILE, "w") as f: json.dump([], f)
+        _atomic_write_json(GROUPS_FILE, [])
 
 
 def load_devices() -> dict:
@@ -28,8 +39,7 @@ def load_devices() -> dict:
 
 def save_devices(devices: dict):
     with _lock:
-        with open(DEVICES_FILE, "w") as f:
-            json.dump(devices, f, indent=2)
+        _atomic_write_json(DEVICES_FILE, devices)
 
 
 def update_device(serial: str, build_id: str):
@@ -90,56 +100,41 @@ def get_all_devices() -> dict:
 def save_update_config(config_data: dict):
     _ensure_files()
     with _lock:
-        with open(CONFIG_FILE, "w") as f:
-            json.dump(config_data, f, indent=2)
+        _atomic_write_json(CONFIG_FILE, config_data)
 
 
 def load_groups() -> list:
     _ensure_files()
     with _lock:
         with open(GROUPS_FILE, "r") as f:
-            return json.load(f)
+            groups = json.load(f)
+    # The global "all_devices" option was removed; strip the legacy key so it
+    # disappears from disk on the next save.
+    for g in groups:
+        g.pop("all_devices", None)
+    return groups
 
 
 def save_groups(groups: list):
     with _lock:
-        with open(GROUPS_FILE, "w") as f:
-            json.dump(groups, f, indent=2)
+        _atomic_write_json(GROUPS_FILE, groups)
 
 
-def find_group_for_device(serial: str):
-    """Returns the highest-priority group the serial belongs to, or an all_devices group as fallback."""
-    groups = sorted(load_groups(), key=lambda g: g.get("priority", 0), reverse=True)
-    all_devices_fallback = None
-    for group in groups:
+def find_group_for_device(serial: str, groups: list = None):
+    """Highest-priority group whose allowlist contains serial, else None."""
+    if groups is None:
+        groups = load_groups()
+    for group in sorted(groups, key=lambda g: g.get("priority", 0), reverse=True):
         if serial in group.get("allowlist", []):
             return group
-        if group.get("all_devices", False) and all_devices_fallback is None:
-            all_devices_fallback = group
-    return all_devices_fallback
-
-
-def find_group_for_device_from_groups(serial: str, groups: list):
-    """Same as find_group_for_device but uses a pre-loaded groups list (avoids repeated disk reads)."""
-    sorted_groups = sorted(groups, key=lambda g: g.get("priority", 0), reverse=True)
-    all_devices_fallback = None
-    for group in sorted_groups:
-        if serial in group.get("allowlist", []):
-            return group
-        if group.get("all_devices", False) and all_devices_fallback is None:
-            all_devices_fallback = group
-    return all_devices_fallback
+    return None
 
 
 def get_group_adoption_stats(group: dict, all_devices: dict) -> dict:
     """Returns adoption counts for a group against the current latest_build_id."""
     latest_build = group.get("config", {}).get("latest_build_id")
     allowlist = group.get("allowlist", [])
-
-    if group.get("all_devices", False):
-        scope = list(all_devices.keys())
-    else:
-        scope = [s for s in allowlist if s in all_devices]
+    scope = [s for s in allowlist if s in all_devices]
 
     total = len(scope)
     adopted = sum(1 for s in scope if all_devices.get(s, {}).get("build_id") == latest_build)

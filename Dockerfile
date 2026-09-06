@@ -21,6 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 # Copy the application code
 COPY app/ ./app
 COPY templates/ ./templates
+COPY static/ ./static
 COPY ota-gen.py .
 
 # Create the data directory to ensure permissions are correct

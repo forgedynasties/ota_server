@@ -47,5 +47,4 @@ class GroupModel(BaseModel):
     name: str  # e.g., "beta-testers", "internal-qa", "production"
     config: GroupUpdateConfig
     allowlist: List[str]  # List of serial numbers
-    all_devices: bool = False  # If True, applies to all devices not in a specific group
     priority: int = 0  # Higher number = matched first when a serial is in multiple groups

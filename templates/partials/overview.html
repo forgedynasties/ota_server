@@ -1,0 +1,40 @@
+<div class="view-header">
+    <h2>Overview</h2>
+</div>
+
+<div class="stats-grid">
+    <div class="stat-card">
+        <div class="stat-number">{{ total_devices }}</div>
+        <div class="stat-label">Devices <span class="stat-sub">({{ active_devices }} active)</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ total_groups }}</div>
+        <div class="stat-label">Groups <span class="stat-sub">({{ enabled_groups }} enabled)</span></div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ fleet_adopted }}<span class="stat-denominator">/{{ fleet_in_scope }}</span></div>
+        <div class="stat-label">Fleet Updated</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-number">{{ adoption_pct }}%</div>
+        <div class="stat-label">Adoption</div>
+        <div class="progress-track"><div class="progress-fill" style="width: {{ adoption_pct }}%;"></div></div>
+    </div>
+</div>
+
+<section>
+    <h3>Quick Actions</h3>
+    <div class="quick-actions">
+        <button class="btn-primary" hx-get="/admin/ui/groups/create-form" hx-target="#modal-content" onclick="openModal()">+ Create Group</button>
+        <button class="btn-secondary" hx-get="/admin/ui/devices" hx-target="#view">View Devices</button>
+        <button class="btn-secondary" hx-get="/admin/ui/groups" hx-target="#view">View Groups</button>
+    </div>
+</section>
+
+<section>
+    <h3>System Status</h3>
+    <div class="info-box success">
+        <strong>System healthy.</strong>
+        {{ total_devices }} devices connected, {{ total_groups }} groups configured, {{ adoption_pct }}% of fleet on latest build.
+    </div>
+</section>

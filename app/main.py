@@ -1,6 +1,8 @@
 import logging
-from fastapi import FastAPI
-from app.routes import poll, update, admin
+from fastapi import Depends, FastAPI
+from fastapi.staticfiles import StaticFiles
+from app.auth import require_admin
+from app.routes import login, poll, update, admin
 
 # Configure logging
 logging.basicConfig(
@@ -20,6 +22,9 @@ app = FastAPI(title="OTA Update Server")
 async def startup_event():
     logger.info("OTA Server starting up...")
 
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
 app.include_router(poll.router, prefix="/device")
 app.include_router(update.router, prefix="/device")
-app.include_router(admin.router, prefix="/admin")
+app.include_router(login.router, prefix="/admin")
+app.include_router(admin.router, prefix="/admin", dependencies=[Depends(require_admin)])

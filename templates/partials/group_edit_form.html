@@ -1,0 +1,43 @@
+<form hx-post="/admin/ui/groups/{{ group.name | urlencode }}/edit" hx-target="#view">
+    <h3>Edit Group: {{ group.name }}</h3>
+
+    <div class="form-grid">
+        <div class="form-group">
+            <label for="build-id">Build ID <span class="req">*</span></label>
+            <input type="text" id="build-id" name="latest_build_id" value="{{ config.latest_build_id }}" required>
+        </div>
+        <div class="form-group">
+            <label for="update-url">Update URL <span class="req">*</span></label>
+            <input type="text" id="update-url" name="update_url" value="{{ config.update_url }}" required>
+        </div>
+    </div>
+
+    <div class="form-grid">
+        <div class="form-group">
+            <label for="payload-offset">Payload Offset</label>
+            <input type="number" id="payload-offset" name="payload_offset" value="{{ config.payload_offset }}">
+        </div>
+        <div class="form-group">
+            <label for="payload-size">Payload Size <span class="req">*</span></label>
+            <input type="number" id="payload-size" name="payload_size" value="{{ config.payload_size }}" required>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="payload-headers">Payload Headers <span class="label-hint">(one per line)</span></label>
+        <textarea id="payload-headers" name="payload_headers" rows="5">{{ headers_text }}</textarea>
+    </div>
+
+    <div class="form-grid">
+        <div class="form-group">
+            <label for="priority-edit">Priority</label>
+            <input type="number" id="priority-edit" name="priority" value="{{ group.priority | default(0) }}" min="0">
+            <small class="label-hint">Higher = matched first when a serial is in multiple groups.</small>
+        </div>
+    </div>
+
+    <div class="action-buttons">
+        <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn-primary">Save Changes</button>
+    </div>
+</form>

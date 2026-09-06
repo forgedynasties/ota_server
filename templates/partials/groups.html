@@ -1,0 +1,57 @@
+<div class="view-header">
+    <h2>Update Groups</h2>
+    <button class="btn-primary" hx-get="/admin/ui/groups/create-form" hx-target="#modal-content" onclick="openModal()">+ New Group</button>
+</div>
+
+{% if not groups %}
+<div class="info-box">
+    No groups configured yet. Create your first group to start rolling out updates.
+</div>
+{% else %}
+<div class="table-container">
+    <table>
+        <thead>
+            <tr>
+                <th>Priority</th>
+                <th>Group</th>
+                <th>Build ID</th>
+                <th>Status</th>
+                <th>Devices</th>
+                <th>Adoption</th>
+                <th class="th-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for g in groups %}
+            <tr>
+                <td><code>{{ g.priority }}</code></td>
+                <td><strong>{{ g.name }}</strong></td>
+                <td><code>{{ g.latest_build_id }}</code></td>
+                <td>
+                    {% if g.enabled %}
+                    <span class="badge badge-success">ENABLED</span>
+                    {% else %}
+                    <span class="badge badge-muted">DISABLED</span>
+                    {% endif %}
+                    <button class="btn-outline btn-small" hx-post="/admin/ui/groups/{{ g.name | urlencode }}/toggle" hx-target="#view">Toggle</button>
+                </td>
+                <td><strong>{{ g.device_count }}</strong></td>
+                <td>
+                    {% if g.stats.total > 0 %}
+                    <strong>{{ g.stats.adopted }}/{{ g.stats.total }}</strong> <span class="text-muted">({{ g.pct }}%)</span>
+                    {% if g.stats.offered > 0 %}<br><small class="text-muted">{{ g.stats.offered }} offered</small>{% endif %}
+                    {% else %}
+                    <span class="text-muted">—</span>
+                    {% endif %}
+                </td>
+                <td class="td-actions">
+                    <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/edit-form" hx-target="#modal-content" onclick="openModal()">Edit</button>
+                    <button class="btn-outline btn-small" hx-get="/admin/ui/groups/{{ g.name | urlencode }}/devices-form" hx-target="#modal-content" onclick="openModal()">Devices</button>
+                    <button class="btn-outline btn-small btn-danger-outline" hx-post="/admin/ui/groups/{{ g.name | urlencode }}/delete" hx-confirm="Delete group &quot;{{ g.name }}&quot;? Its devices will become unassigned." hx-target="#view">Delete</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
