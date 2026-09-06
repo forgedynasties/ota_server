@@ -20,7 +20,7 @@
                 {% if r.never_seen %}
                 never checked in
                 {% else %}
-                {% if r.is_active %}<span class="active-dot on"></span>{% endif %}{{ r.build_id }} · {{ r.last_seen_fmt }}
+                {% if r.is_active %}<span class="active-dot on"></span>{% endif %}{{ r.build_id }} · <span title="{{ r.last_seen_fmt }} UTC">{{ r.last_seen_ago }}</span>
                 {% endif %}
             </span>
         </label>

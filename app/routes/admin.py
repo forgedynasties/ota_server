@@ -51,6 +51,28 @@ def _fmt_ts(value):
     return seen.strftime("%Y-%m-%d %H:%M") if seen else (value or "—")
 
 
+def _time_ago(seen, now):
+    if seen is None:
+        return "—"
+    s = max(0, (now - seen).total_seconds())
+    if s < 60:
+        return "just now"
+    m = int(s // 60)
+    if m < 60:
+        return f"{m} min ago"
+    h = int(m // 60)
+    if h < 24:
+        return f"{h} hour{'s' if h != 1 else ''} ago"
+    d = int(h // 24)
+    if d < 60:
+        return f"{d} day{'s' if d != 1 else ''} ago"
+    mo = int(d // 30)
+    if mo < 12:
+        return f"{mo} month{'s' if mo != 1 else ''} ago"
+    y = int(d // 365)
+    return f"{y} year{'s' if y != 1 else ''} ago"
+
+
 def _content_context(show_all: bool = False) -> dict:
     devices = get_all_devices()
     groups = sorted(load_groups(), key=lambda g: g.get("priority", 0), reverse=True)
@@ -107,6 +129,7 @@ def _content_context(show_all: bool = False) -> dict:
             "progress": update_progress,
             "is_active": is_active,
             "last_seen_fmt": seen.strftime("%Y-%m-%d %H:%M") if seen else data.get("last_seen", "—"),
+            "last_seen_ago": _time_ago(seen, now),
         })
 
     # --- groups ---
@@ -311,6 +334,7 @@ def ui_devices_form(request: Request, name: str):
             "in_group": serial in allowlist,
             "build_id": data.get("build_id") if data else None,
             "last_seen_fmt": seen.strftime("%Y-%m-%d %H:%M") if seen else None,
+            "last_seen_ago": _time_ago(seen, now) if seen else None,
             "is_active": seen is not None and (now - seen).total_seconds() < ACTIVE_WINDOW_SECONDS,
             "never_seen": data is None,
         })
